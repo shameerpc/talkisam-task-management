@@ -11,7 +11,7 @@ Step-by-step production deployment for **Vercel (client) + Render (server) + Mon
 - [ ] `cd client && npm install` completes without errors.
 - [ ] `cd client && npm run build` succeeds and creates `client/dist`.
 - [ ] Backend starts locally: `cd server && npm start` (with a valid `server/.env`).
-- [ ] `GET http://localhost:5000/` returns `{ "message": "Talkisam ERP Task API is running" }`.
+- [ ] `GET http://localhost:5000/health` returns `200` with `{ "status": "ok", ... }`.
 - [ ] Login works locally and the `token` cookie is `HttpOnly`.
 - [ ] `git status` does not list any `.env` file.
 
@@ -22,7 +22,7 @@ Step-by-step production deployment for **Vercel (client) + Render (server) + Mon
 | Environment | Config location | `MONGO_URI` value |
 | --- | --- | --- |
 | Local | `server/.env` (gitignored) | `mongodb://127.0.0.1:27017/talkisam_erp` |
-| Production | Render dashboard environment | `mongodb+srv://<db-user>:<db-password>@<cluster-host>/talkisam_erp?...` |
+| Production | Render dashboard environment | `mongodb+srv://<db-user>:<db-password>@cluster0.ryyra81.mongodb.net/talkisam_erp?...` |
 | Validation runs | Shell environment override | e.g. `mongodb://127.0.0.1:27017/talkisam_task_test` |
 
 - [ ] `server/.env` contains only local development values (no Atlas credentials).
@@ -52,12 +52,12 @@ Create a **Web Service** (or deploy the `render.yaml` Blueprint).
 | Runtime | Node |
 | Build Command | `npm install` |
 | Start Command | `npm start` |
-| Health Check Path | `/` |
+| Health Check Path | `/health` |
 
 Environment variables:
 
 - [ ] `NODE_ENV=production`
-- [ ] `MONGO_URI=mongodb+srv://...`
+- [ ] `MONGO_URI=mongodb+srv://<db-user>:<db-password>@cluster0.ryyra81.mongodb.net/talkisam_erp?retryWrites=true&w=majority&appName=Cluster0`
 - [ ] `JWT_SECRET=<output of `openssl rand -hex 32`>`
 - [ ] `CLIENT_URL=https://YOUR-VERCEL-APP.vercel.app` (no trailing slash)
 - [ ] `REDIS_URL` — set only if using managed Redis; otherwise leave it unset

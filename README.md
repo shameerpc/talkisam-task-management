@@ -66,7 +66,7 @@ optional Redis caching and production-ready security defaults.
 ### Infrastructure
 - **Redis is optional**: used as a 5-minute cache for dashboard statistics.
 - If Redis is unavailable or `REDIS_URL` is unset, the API continues using MongoDB.
-- Health-check endpoint at `/`.
+- Health-check endpoint at `/health` (`/` is kept as an alias).
 
 ---
 
@@ -139,7 +139,7 @@ talkisam-task-app/
 | Environment | Where configured | `MONGO_URI` |
 | --- | --- | --- |
 | Local development | `server/.env` (gitignored) | `mongodb://127.0.0.1:27017/talkisam_erp` |
-| Production | Render dashboard environment variables | `mongodb+srv://<db-user>:<db-password>@<cluster-host>/talkisam_erp?...` |
+| Production | Render dashboard environment variables | `mongodb+srv://<db-user>:<db-password>@cluster0.ryyra81.mongodb.net/talkisam_erp?...` |
 
 Production **never** reads `server/.env`. Render injects `MONGO_URI` at runtime, and
 `server/.env` is never committed.
@@ -289,7 +289,8 @@ The API also accepts `Authorization: Bearer <token>` for tools such as Postman o
 
 | Method | Endpoint | Access | Description |
 | --- | --- | --- | --- |
-| GET | `/` | Public | Service health check |
+| GET | `/health` | Public | Health check (`status`, `uptime`, `database`) |
+| GET | `/` | Public | Alias of `/health` (backward compatibility) |
 
 ### Authentication
 
@@ -357,8 +358,8 @@ Employee accounts are created through the registration form and start with the `
 1. Create a free cluster and database user.
 2. Allow network access from Render. For a free-tier assessment, `0.0.0.0/0` is typical;
    restrict it for real production.
-3. Copy the connection string:
-   `mongodb+srv://<user>:<password>@<cluster>/<db>?retryWrites=true&w=majority`
+3. Copy the connection string for this project's cluster:
+   `mongodb+srv://<db-user>:<db-password>@cluster0.ryyra81.mongodb.net/talkisam_erp?retryWrites=true&w=majority&appName=Cluster0`
 4. Never commit this string.
 
 ### 2. Backend on Render
@@ -370,13 +371,13 @@ Create a **Web Service** (or use the included `render.yaml` Blueprint):
 | Root Directory | `server` |
 | Build Command | `npm install` |
 | Start Command | `npm start` |
-| Health Check Path | `/` |
+| Health Check Path | `/health` |
 
 Environment variables:
 
 ```env
 NODE_ENV=production
-MONGO_URI=mongodb+srv://...
+MONGO_URI=mongodb+srv://<db-user>:<db-password>@cluster0.ryyra81.mongodb.net/talkisam_erp?retryWrites=true&w=majority&appName=Cluster0
 JWT_SECRET=<long random secret>
 CLIENT_URL=https://YOUR-VERCEL-APP.vercel.app
 REDIS_URL=            # optional; omit if not using Redis

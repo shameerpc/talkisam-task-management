@@ -24,6 +24,17 @@ if (missingEnvVars.length > 0) {
   process.exit(1);
 }
 
+// Validate the connection string early so a typo fails at boot, not on the first request.
+const mongoUri = process.env.MONGO_URI.trim();
+if (!/^mongodb(\+srv)?:\/\//.test(mongoUri)) {
+  console.error('MONGO_URI must start with mongodb:// or mongodb+srv://');
+  process.exit(1);
+}
+
+if (process.env.JWT_SECRET.trim().length < 32) {
+  console.warn('JWT_SECRET is shorter than 32 characters. Use a long random value in production.');
+}
+
 const app = express();
 
 // Render terminates TLS and forwards the client IP via X-Forwarded-For.
@@ -66,10 +77,25 @@ app.use(
 app.use(express.json({ limit: '10kb' })); // Also caps JSON body size against payload floods
 app.use(cookieParser());
 
-// Health Check (excluded from /api rate limit)
-app.get('/', (req, res) => {
-  res.status(200).json({ message: 'Talkisam ERP Task API is running' });
-});
+// Health checks (excluded from /api rate limiting).
+// Render can use GET /health; GET / is kept for backward compatibility.
+const healthCheck = (req, res) => {
+  const dbStates = {
+    0: 'disconnected',
+    1: 'connected',
+    2: 'connecting',
+    3: 'disconnecting'
+  };
+
+  res.status(200).json({
+    status: 'ok',
+    uptime: Math.round(process.uptime()),
+    database: dbStates[mongoose.connection.readyState] || 'unknown'
+  });
+};
+
+app.get('/', healthCheck);
+app.get('/health', healthCheck);
 
 // 3. Global API Rate Limiting + Routes
 app.use('/api', apiLimiter);
@@ -100,15 +126,18 @@ app.use((err, req, res, next) => {
   });
 });
 
-const PORT = process.env.PORT || 5000;
+const PORT = Number(process.env.PORT) || 5000;
 
 const startServer = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI);
-    console.log(`MongoDB connected (database: ${mongoose.connection.name})`);
+    await mongoose.connect(mongoUri);
+    console.log(
+      `MongoDB connected (database: ${mongoose.connection.name}, host: ${mongoose.connection.host})`
+    );
 
-    const server = app.listen(PORT, () => {
-      console.log(`Server listening on port ${PORT} (${NODE_ENV})`);
+    // Bind to all interfaces so Render (and Docker) can reach the service.
+    const server = app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Server listening on 0.0.0.0:${PORT} (${NODE_ENV})`);
     });
 
     // Redis is optional: connect in the background so an unreachable Redis
