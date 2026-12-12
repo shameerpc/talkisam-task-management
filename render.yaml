@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: talkisam-task-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Production MongoDB Atlas URI. Paste it in the Render dashboard;
+      # sync: false keeps the value out of Git.
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        sync: false
+      # Optional. Omit or leave empty to run without Redis.
+      - key: REDIS_URL
+        sync: false

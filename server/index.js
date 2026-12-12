@@ -1,0 +1,143 @@
+import 'dotenv/config';
+import express from 'express';
+import mongoose from 'mongoose';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import helmet from 'helmet';
+
+import { connectRedis, disconnectRedis } from './config/redis.js';
+import { apiLimiter } from './middleware/rateLimiter.js';
+import authRoutes from './routes/authRoutes.js';
+import taskRoutes from './routes/taskRoutes.js';
+
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const isProduction = NODE_ENV === 'production';
+
+// Fail fast on missing configuration instead of failing later at request time.
+const requiredEnvVars = ['MONGO_URI', 'JWT_SECRET'];
+if (isProduction) requiredEnvVars.push('CLIENT_URL');
+
+const missingEnvVars = requiredEnvVars.filter((key) => !process.env[key]?.trim());
+if (missingEnvVars.length > 0) {
+  console.error(`Missing required environment variable(s): ${missingEnvVars.join(', ')}`);
+  console.error('Copy server/.env.example to server/.env (local) or set them in the Render dashboard.');
+  process.exit(1);
+}
+
+const app = express();
+
+// Render terminates TLS and forwards the client IP via X-Forwarded-For.
+// express-rate-limit requires this to identify clients correctly.
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
+
+// CLIENT_URL may contain a comma-separated list (e.g. production + Vercel preview URLs).
+const allowedOrigins = (process.env.CLIENT_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+// Local development fallback when CLIENT_URL is not set.
+if (allowedOrigins.length === 0 && !isProduction) {
+  allowedOrigins.push('http://localhost:5173');
+}
+
+// 1. Security HTTP headers (sets X-Content-Type-Options, X-Frame-Options, HSTS, hides X-Powered-By)
+app.use(helmet());
+
+// 2. CORS with credentials for HttpOnly cookies
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow same-origin, server-to-server and health-check requests (no Origin header).
+      if (!origin) return callback(null, true);
+
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalizedOrigin)) return callback(null, true);
+
+      console.warn(`Blocked CORS request from origin: ${origin}`);
+      return callback(null, false);
+    },
+    credentials: true
+  })
+);
+
+app.use(express.json({ limit: '10kb' })); // Also caps JSON body size against payload floods
+app.use(cookieParser());
+
+// Health Check (excluded from /api rate limit)
+app.get('/', (req, res) => {
+  res.status(200).json({ message: 'Talkisam ERP Task API is running' });
+});
+
+// 3. Global API Rate Limiting + Routes
+app.use('/api', apiLimiter);
+app.use('/api/auth', authRoutes);
+app.use('/api/tasks', taskRoutes);
+
+// 404 Handler
+app.use((req, res) => {
+  res.status(404).json({ message: `Route ${req.originalUrl} not found` });
+});
+
+// Centralized Error Handler
+app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err);
+
+  const statusCode = err.status || err.statusCode || 500;
+
+  if (statusCode >= 500) {
+    console.error(err.stack || err);
+  }
+
+  res.status(statusCode).json({
+    // Never leak stack traces, driver errors or internal details in production.
+    message:
+      statusCode >= 500 && isProduction
+        ? 'Internal Server Error'
+        : err.message || 'Internal Server Error'
+  });
+});
+
+const PORT = process.env.PORT || 5000;
+
+const startServer = async () => {
+  try {
+    await mongoose.connect(process.env.MONGO_URI);
+    console.log(`MongoDB connected (database: ${mongoose.connection.name})`);
+
+    const server = app.listen(PORT, () => {
+      console.log(`Server listening on port ${PORT} (${NODE_ENV})`);
+    });
+
+    // Redis is optional: connect in the background so an unreachable Redis
+    // instance can never block HTTP startup or Render's health check.
+    connectRedis();
+
+    // Render sends SIGTERM before restarting/redeploying the service.
+    const shutdown = (signal) => {
+      console.log(`${signal} received, shutting down gracefully`);
+      server.close(async () => {
+        try {
+          await mongoose.connection.close();
+          await disconnectRedis();
+        } finally {
+          process.exit(0);
+        }
+      });
+
+      // Do not hang forever if a connection refuses to close.
+      setTimeout(() => process.exit(1), 10000).unref();
+    };
+
+    ['SIGINT', 'SIGTERM'].forEach((signal) => {
+      process.on(signal, () => shutdown(signal));
+    });
+  } catch (err) {
+    console.error('Startup failed:', err.message);
+    process.exit(1);
+  }
+};
+
+startServer();
