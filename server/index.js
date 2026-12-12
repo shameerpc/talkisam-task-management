@@ -54,6 +54,24 @@ if (allowedOrigins.length === 0 && !isProduction) {
   allowedOrigins.push('http://localhost:5173');
 }
 
+// A production service with no usable origin would silently block every
+// browser request, so fail fast instead.
+if (isProduction && allowedOrigins.length === 0) {
+  console.error('CLIENT_URL must contain at least one valid origin (comma-separated).');
+  process.exit(1);
+}
+
+const invalidOrigins = allowedOrigins.filter((origin) => !/^https?:\/\//i.test(origin));
+if (invalidOrigins.length > 0) {
+  console.warn(
+    `CLIENT_URL entries should start with http:// or https://: ${invalidOrigins.join(', ')}`
+  );
+}
+
+if (allowedOrigins.length > 0) {
+  console.log(`CORS allowed origin(s): ${allowedOrigins.join(', ')}`);
+}
+
 // 1. Security HTTP headers (sets X-Content-Type-Options, X-Frame-Options, HSTS, hides X-Powered-By)
 app.use(helmet());
 

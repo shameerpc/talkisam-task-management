@@ -258,7 +258,7 @@ npm run dev
 | `PORT` | No | Server port. Render injects this automatically; local default `5000` |
 | `MONGO_URI` | Yes | Local: `mongodb://127.0.0.1:27017/talkisam_erp`. Production: Atlas URI set in Render (never committed) |
 | `JWT_SECRET` | Yes | Long random string used to sign JWTs |
-| `CLIENT_URL` | Yes in production | Allowed frontend origin(s). Comma-separated list supported |
+| `CLIENT_URL` | Yes in production | Allowed frontend origin(s), comma-separated for production + preview URLs. Trailing slashes are removed |
 | `REDIS_URL` | No | Managed Redis URL. Omit to disable Redis |
 | `ADMIN_NAME` | No | Seed admin name (default `Admin Demo`) |
 | `ADMIN_EMAIL` | No | Seed admin email (default `admin@talkisam.com`) |
@@ -271,7 +271,7 @@ is missing while `NODE_ENV=production`.
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `VITE_API_URL` | Yes | Full backend API base URL **including `/api`** |
+| `VITE_API_URL` | Yes | Full backend API base URL **including `/api`**. Trailing slashes are accepted and removed. A production build without it fails API calls with a clear error |
 
 > **Security note:** every `VITE_*` variable is embedded in the JavaScript bundle.
 > Never put secrets, API keys or database credentials in `client/.env`.
@@ -403,7 +403,7 @@ Import the repository and configure:
 Environment variable:
 
 ```env
-VITE_API_URL=https://YOUR-RENDER-BACKEND-URL/api
+VITE_API_URL=https://<your-backend>.onrender.com/api
 ```
 
 `client/vercel.json` rewrites all routes to `index.html`, so refreshing any path
@@ -414,6 +414,7 @@ does not return a 404.
 1. Deploy the backend first and copy its URL.
 2. Set `VITE_API_URL` on Vercel and redeploy (Vite embeds it at build time).
 3. Set `CLIENT_URL` on Render to the Vercel URL and redeploy/restart the backend.
+   For Vercel preview deployments, add each preview origin as a comma-separated value.
 4. Log in with the demo admin, then create an employee account.
 
 See [`DEPLOYMENT.md`](DEPLOYMENT.md) for a full checklist and verification commands.
@@ -425,12 +426,12 @@ See [`DEPLOYMENT.md`](DEPLOYMENT.md) for a full checklist and verification comma
 - [ ] MongoDB Atlas cluster reachable from Render; strong database password.
 - [ ] `JWT_SECRET` is long, random and only stored in Render environment variables.
 - [ ] `server/.env` and `client/.env` are untracked (`git status` confirms).
-- [ ] `CLIENT_URL` matches the exact Vercel origin (no trailing slash).
-- [ ] `VITE_API_URL` ends with `/api` and points to the Render service.
+- [ ] `CLIENT_URL` matches the exact Vercel production origin (no trailing slash); preview origins are comma-separated.
+- [ ] `VITE_API_URL` ends with `/api`, points to the Render service, and has no localhost.
 - [ ] `NODE_ENV=production` on Render (enables `Secure`/`SameSite=None` cookies).
 - [ ] Demo admin password changed or the account removed for real data.
 - [ ] `npm run build` succeeds in `client/`.
-- [ ] Backend health check `GET /` returns `200`.
+- [ ] Backend health check `GET /health` returns `200`.
 - [ ] Login, logout, session refresh and role restrictions verified in production.
 - [ ] No secrets appear in the repository or the browser bundle.
 

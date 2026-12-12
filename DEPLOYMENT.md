@@ -59,7 +59,7 @@ Environment variables:
 - [ ] `NODE_ENV=production`
 - [ ] `MONGO_URI=mongodb+srv://<db-user>:<db-password>@cluster0.ryyra81.mongodb.net/talkisam_erp?retryWrites=true&w=majority&appName=Cluster0`
 - [ ] `JWT_SECRET=<output of `openssl rand -hex 32`>`
-- [ ] `CLIENT_URL=https://YOUR-VERCEL-APP.vercel.app` (no trailing slash)
+- [ ] `CLIENT_URL=https://<your-app>.vercel.app` (no trailing slash). For preview URLs, use a comma-separated list.
 - [ ] `REDIS_URL` — set only if using managed Redis; otherwise leave it unset
 
 Deploy and confirm the logs contain:
@@ -71,8 +71,8 @@ Server listening on port <PORT> (production)
 
 If `REDIS_URL` is unset, `Redis disabled` is expected and the app still works.
 
-- [ ] `https://YOUR-RENDER-BACKEND-URL/` returns `200`.
-- [ ] `https://YOUR-RENDER-BACKEND-URL/api/auth/me` returns `401` without a cookie
+- [ ] `https://<your-backend>.onrender.com/health` returns `200`.
+- [ ] `https://<your-backend>.onrender.com/api/auth/me` returns `401` without a cookie
       (proves the API is reachable and protected).
 
 ---
@@ -86,7 +86,7 @@ If `REDIS_URL` is unset, `Redis disabled` is expected and the app still works.
 | Build Command | `npm run build` |
 | Output Directory | `dist` |
 
-- [ ] Add `VITE_API_URL=https://YOUR-RENDER-BACKEND-URL/api` to Production
+- [ ] Add `VITE_API_URL=https://<your-backend>.onrender.com/api` to Production
       (and Preview if desired).
 - [ ] Deploy.
 - [ ] Confirm a nested URL such as `https://YOUR-APP.vercel.app/login` loads the app
